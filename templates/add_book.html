@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Добавление книги{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h2 style="margin-bottom: 2rem;">📖 Добавление новой книги</h2>
+    
+    <form method="POST">
+        <div class="form-group">
+            <label for="title">Название книги *</label>
+            <input type="text" id="title" name="title" class="form-control" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="author">Автор *</label>
+            <input type="text" id="author" name="author" class="form-control" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="isbn">ISBN</label>
+            <input type="text" id="isbn" name="isbn" class="form-control">
+        </div>
+        
+        <div class="form-group">
+            <label for="publisher">Издательство</label>
+            <input type="text" id="publisher" name="publisher" class="form-control">
+        </div>
+        
+        <div class="form-group">
+            <label for="year">Год издания</label>
+            <input type="number" id="year" name="year" class="form-control" min="1000" max="2026">
+        </div>
+        
+        <div class="form-group">
+            <label for="genre">Жанр</label>
+            <select id="genre" name="genre" class="form-control">
+                <option value="">Выберите жанр</option>
+                <option value="Роман">Роман</option>
+                <option value="Поэзия">Поэзия</option>
+                <option value="Драма">Драма</option>
+                <option value="Научная литература">Научная литература</option>
+                <option value="Учебник">Учебник</option>
+                <option value="Справочник">Справочник</option>
+                <option value="Детектив">Детектив</option>
+                <option value="Фантастика">Фантастика</option>
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label for="description">Описание</label>
+            <textarea id="description" name="description" class="form-control" placeholder="Краткое описание книги..."></textarea>
+        </div>
+        
+        <div class="form-group">
+            <label for="quantity">Количество экземпляров</label>
+            <input type="number" id="quantity" name="quantity" class="form-control" value="1" min="1">
+        </div>
+        
+        <div style="display: flex; gap: 1rem;">
+            <button type="submit" class="btn">Добавить книгу</button>
+            <a href="{{ url_for('books') }}" class="btn btn-secondary">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

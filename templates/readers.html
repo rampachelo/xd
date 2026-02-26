@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Читатели - Библиотека колледжа{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <h2>👥 Список читателей</h2>
+    <a href="{{ url_for('add_reader') }}" class="btn btn-success">➕ Добавить читателя</a>
+</div>
+
+<!-- Статистика по читателям -->
+<div class="dashboard-cards" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 2rem;">
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">👥 Всего</div>
+        <div style="font-size: 2rem; color: #2a5298;">{{ readers|length }}</div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">✅ Активных</div>
+        <div style="font-size: 2rem; color: #28a745;">{{ readers|selectattr('status', 'equalto', 'active')|list|length }}</div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">📖 С книгами</div>
+        {% set readers_with_books = [] %}
+        {% for reader in readers %}
+            {% if reader.issues|selectattr('status', 'equalto', 'issued')|list|length > 0 %}
+                {% set _ = readers_with_books.append(reader) %}
+            {% endif %}
+        {% endfor %}
+        <div style="font-size: 2rem; color: #fd7e14;">{{ readers_with_books|length }}</div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">⚠️ Должники</div>
+        {% set debtors = [] %}
+        {% for reader in readers %}
+            {% for issue in reader.issues if issue.status == 'issued' and issue.due_date < now %}
+                {% if reader not in debtors %}
+                    {% set _ = debtors.append(reader) %}
+                {% endif %}
+            {% endfor %}
+        {% endfor %}
+        <div style="font-size: 2rem; color: #dc3545;">{{ debtors|length }}</div>
+    </div>
+</div>
+
+<!-- Поиск читателей -->
+<div class="search-box">
+    <input type="text" id="readerSearch" class="search-input" placeholder="Поиск по ФИО, номеру билета или группе..." onkeyup="searchReaders()">
+    <button class="search-btn" onclick="searchReaders()">🔍 Поиск</button>
+</div>
+
+<div class="table-container">
+    <table id="readersTable">
+        <thead>
+            <tr>
+                <th>№ билета</th>
+                <th>ФИО</th>
+                <th>Группа</th>
+                <th>Телефон</th>
+                <th>Email</th>
+                <th>Дата регистрации</th>
+                <th>Книг на руках</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for reader in readers %}
+            {% set active_books = reader.issues|selectattr('status', 'equalto', 'issued')|list %}
+            {% set overdue_books = [] %}
+            {% for issue in active_books %}
+                {% if issue.due_date < now %}
+                    {% set _ = overdue_books.append(issue) %}
+                {% endif %}
+            {% endfor %}
+            <tr>
+                <td><strong>{{ reader.library_card }}</strong></td>
+                <td>{{ reader.full_name }}</td>
+                <td>{{ reader.group_name }}</td>
+                <td>{{ reader.phone or '—' }}</td>
+                <td>{{ reader.email or '—' }}</td>
+                <td>{{ reader.registration_date.strftime('%d.%m.%Y') }}</td>
+                <td>
+                    {% if active_books|length > 0 %}
+                        <span class="status-badge {% if overdue_books|length > 0 %}status-issued{% else %}status-available{% endif %}" 
+                              style="cursor: pointer;" 
+                              onclick="showReaderBooks({{ reader.id }})"
+                              title="Показать книги">
+                            {{ active_books|length }} 
+                            {% if overdue_books|length > 0 %}
+                                (⚠️ {{ overdue_books|length }} просрочено)
+                            {% endif %}
+                        </span>
+                    {% else %}
+                        0
+                    {% endif %}
+                </td>
+                <td>
+                    <span class="status-badge status-{{ reader.status }}">
+                        {{ 'Активен' if reader.status == 'active' else 'Заблокирован' }}
+                    </span>
+                </td>
+                <td>
+                    <div class="action-buttons">
+                        <a href="{{ url_for('reader_history', reader_id=reader.id) }}" 
+                           class="btn" 
+                           style="padding: 0.3rem 1rem; font-size: 0.85rem; background-color: #17a2b8;"
+                           title="История выдач">📋 История</a>
+                        {% if active_books|length > 0 %}
+                        <a href="{{ url_for('issues') }}?reader={{ reader.id }}" 
+                           class="btn btn-success" 
+                           style="padding: 0.3rem 1rem; font-size: 0.85rem;"
+                           title="Текущие книги">📖 Книги</a>
+                        {% endif %}
+                        {% if reader.status == 'active' %}
+                        <button class="btn btn-danger" 
+                                style="padding: 0.3rem 1rem; font-size: 0.85rem;"
+                                onclick="blockReader({{ reader.id }})"
+                                title="Заблокировать">🔒</button>
+                        {% else %}
+                        <button class="btn btn-success" 
+                                style="padding: 0.3rem 1rem; font-size: 0.85rem;"
+                                onclick="unblockReader({{ reader.id }})"
+                                title="Разблокировать">🔓</button>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Модальное окно для отображения книг читателя -->
+<div id="readerBooksModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center;">
+    <div style="background: white; padding: 2rem; border-radius: 12px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <h3 id="modalReaderName">Книги читателя</h3>
+            <button onclick="closeModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+        </div>
+        <div id="modalBooksList"></div>
+    </div>
+</div>
+
+<script>
+// Поиск читателей
+function searchReaders() {
+    let input = document.getElementById('readerSearch');
+    let filter = input.value.toUpperCase();
+    let table = document.getElementById('readersTable');
+    let tr = table.getElementsByTagName('tr');
+    
+    for (let i = 1; i < tr.length; i++) {
+        let tdArray = tr[i].getElementsByTagName('td');
+        let found = false;
+        for (let j = 0; j < tdArray.length - 2; j++) { // Исключаем колонку с действиями
+            if (tdArray[j]) {
+                let textValue = tdArray[j].textContent || tdArray[j].innerText;
+                if (textValue.toUpperCase().indexOf(filter) > -1) {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        tr[i].style.display = found ? '' : 'none';
+    }
+}
+
+// Показать книги читателя
+function showReaderBooks(readerId) {
+    fetch(`/api/reader/${readerId}/books`)
+        .then(response => response.json())
+        .then(data => {
+            let modal = document.getElementById('readerBooksModal');
+            let modalName = document.getElementById('modalReaderName');
+            let modalBooks = document.getElementById('modalBooksList');
+            
+            modalName.textContent = `Книги читателя: ${data.reader_name}`;
+            
+            if (data.books.length === 0) {
+                modalBooks.innerHTML = '<p style="text-align: center; color: #666;">Нет книг на руках</p>';
+            } else {
+                let html = '<table style="width: 100%;">';
+                html += '<tr><th>Книга</th><th>Автор</th><th>Срок возврата</th><th>Статус</th></tr>';
+                
+                data.books.forEach(book => {
+                    let statusClass = book.overdue ? 'status-issued' : 'status-available';
+                    let statusText = book.overdue ? '⚠️ Просрочена' : 'В срок';
+                    
+                    html += `<tr>
+                        <td><strong>${book.title}</strong></td>
+                        <td>${book.author}</td>
+                        <td>${book.due_date}</td>
+                        <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                    </tr>`;
+                });
+                
+                html += '</table>';
+                modalBooks.innerHTML = html;
+            }
+            
+            modal.style.display = 'flex';
+        });
+}
+
+// Закрыть модальное окно
+function closeModal() {
+    document.getElementById('readerBooksModal').style.display = 'none';
+}
+
+// Блокировка читателя
+function blockReader(readerId) {
+    if (confirm('Заблокировать читателя? Он не сможет брать книги.')) {
+        fetch(`/api/reader/${readerId}/block`, { method: 'POST' })
+            .then(() => location.reload());
+    }
+}
+
+// Разблокировка читателя
+function unblockReader(readerId) {
+    if (confirm('Разблокировать читателя?')) {
+        fetch(`/api/reader/${readerId}/unblock`, { method: 'POST' })
+            .then(() => location.reload());
+    }
+}
+
+// Закрыть модальное окно по клику вне его
+window.onclick = function(event) {
+    let modal = document.getElementById('readerBooksModal');
+    if (event.target == modal) {
+        modal.style.display = 'none';
+    }
+}
+</script>
+
+<style>
+.action-buttons {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.status-badge {
+    cursor: pointer;
+    transition: opacity 0.3s;
+}
+
+.status-badge:hover {
+    opacity: 0.8;
+}
+
+#readerBooksModal table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#readerBooksModal th {
+    background-color: #f8f9fa;
+    padding: 0.8rem;
+    text-align: left;
+    font-size: 0.9rem;
+}
+
+#readerBooksModal td {
+    padding: 0.8rem;
+    border-bottom: 1px solid #dee2e6;
+}
+
+#readerBooksModal tr:hover {
+    background-color: #f8f9fa;
+}
+</style>
+{% endblock %}

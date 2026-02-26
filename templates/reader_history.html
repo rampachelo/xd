@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}История читателя - {{ reader.full_name }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <a href="{{ url_for('readers') }}" class="btn btn-secondary">← Назад к читателям</a>
+    <a href="{{ url_for('issues') }}" class="btn btn-secondary">← К списку выдач</a>
+</div>
+
+<!-- Информация о читателе -->
+<div class="card" style="margin-bottom: 2rem;">
+    <div style="display: flex; align-items: center; gap: 2rem; flex-wrap: wrap;">
+        <div style="font-size: 4rem;">👤</div>
+        <div>
+            <h2>{{ reader.full_name }}</h2>
+            <p style="color: #666;">
+                Билет №: <strong>{{ reader.library_card }}</strong> | 
+                Группа: <strong>{{ reader.group_name }}</strong>
+            </p>
+            <p>
+                📞 {{ reader.phone or 'телефон не указан' }}<br>
+                ✉️ {{ reader.email or 'email не указан' }}
+            </p>
+            <p>
+                Статус: 
+                <span class="status-badge status-{{ reader.status }}">
+                    {{ 'Активен' if reader.status == 'active' else 'Заблокирован' }}
+                </span>
+                | Дата регистрации: {{ reader.registration_date.strftime('%d.%m.%Y') }}
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- Статистика читателя -->
+<div class="dashboard-cards" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 2rem;">
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">📚 Всего выдано</div>
+        <div style="font-size: 2rem; color: #2a5298;">{{ history|length }}</div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">📖 На руках</div>
+        <div style="font-size: 2rem; color: #28a745;">{{ active_count }}</div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">✅ Возвращено</div>
+        <div style="font-size: 2rem; color: #17a2b8;">{{ history|selectattr('status', 'equalto', 'returned')|list|length }}</div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">⚠️ Просрочено</div>
+        <div style="font-size: 2rem; color: #dc3545;">{{ overdue_count }}</div>
+    </div>
+</div>
+
+<!-- Текущие книги -->
+{% if active_issues %}
+<div class="table-container" style="border-left: 4px solid #28a745;">
+    <h3 style="color: #28a745; margin-bottom: 1rem;">
+        📖 Книги на руках 
+        <span style="background-color: #28a745; color: white; padding: 0.2rem 0.8rem; border-radius: 50px; font-size: 0.9rem; margin-left: 1rem;">
+            {{ active_count }}
+        </span>
+    </h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Книга</th>
+                <th>Автор</th>
+                <th>Дата выдачи</th>
+                <th>Срок возврата</th>
+                <th>Статус</th>
+                <th>Действие</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for issue in active_issues %}
+            <tr>
+                <td><strong>{{ issue.book.title }}</strong></td>
+                <td>{{ issue.book.author }}</td>
+                <td>{{ issue.issue_date.strftime('%d.%m.%Y') }}</td>
+                <td>
+                    {{ issue.due_date.strftime('%d.%m.%Y') }}
+                    {% if issue.due_date < now %}
+                        <br><small style="color: #dc3545;">Просрочена на {{ (now - issue.due_date).days }} дн.</small>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if issue.due_date < now %}
+                        <span class="status-badge" style="background-color: #dc3545; color: white;">Просрочена</span>
+                    {% else %}
+                        <span class="status-badge status-issued">Выдана</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="{{ url_for('return_book', issue_id=issue.id) }}" 
+                       class="btn btn-success" 
+                       style="padding: 0.3rem 1rem; font-size: 0.85rem;"
+                       onclick="return confirm('Принять книгу обратно?')">↩️ Вернуть</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- История всех выдач -->
+<div class="table-container" style="margin-top: 2rem;">
+    <h3 style="margin-bottom: 1rem;">📋 История выдач</h3>
+    {% if history %}
+    <table>
+        <thead>
+            <tr>
+                <th>Книга</th>
+                <th>Автор</th>
+                <th>Дата выдачи</th>
+                <th>Дата возврата</th>
+                <th>Статус</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for issue in history %}
+            <tr>
+                <td><strong>{{ issue.book.title }}</strong></td>
+                <td>{{ issue.book.author }}</td>
+                <td>{{ issue.issue_date.strftime('%d.%m.%Y') }}</td>
+                <td>
+                    {% if issue.return_date %}
+                        {{ issue.return_date.strftime('%d.%m.%Y') }}
+                    {% else %}
+                        <span style="color: #856404;">не возвращена</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if issue.status == 'issued' %}
+                        {% if issue.due_date < now %}
+                            <span class="status-badge" style="background-color: #dc3545; color: white;">Просрочена</span>
+                        {% else %}
+                            <span class="status-badge status-issued">Выдана</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="status-badge status-available">Возвращена</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="text-align: center; color: #666; padding: 2rem;">У читателя пока нет истории выдач</p>
+    {% endif %}
+</div>
+
+<!-- График активности (простой) -->
+{% if history %}
+<div class="card" style="margin-top: 2rem;">
+    <h3 style="margin-bottom: 1rem;">📊 Статистика чтения</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem;">
+        <div>
+            <h4>Средний срок чтения</h4>
+            {% set total_days = 0 %}
+            {% set returned_count = 0 %}
+            {% for issue in history if issue.return_date %}
+                {% set days = (issue.return_date - issue.issue_date).days %}
+                {% set total_days = total_days + days %}
+                {% set returned_count = returned_count + 1 %}
+            {% endfor %}
+            <p style="font-size: 1.5rem; font-weight: bold; color: #2a5298;">
+                {% if returned_count > 0 %}
+                    {{ (total_days / returned_count)|round(1) }} дней
+                {% else %}
+                    Нет данных
+                {% endif %}
+            </p>
+        </div>
+        
+        <div>
+            <h4>Любимый жанр</h4>
+            {% set genres = {} %}
+            {% for issue in history %}
+                {% if issue.book.genre %}
+                    {% if issue.book.genre in genres %}
+                        {% set _ = genres.update({issue.book.genre: genres[issue.book.genre] + 1}) %}
+                    {% else %}
+                        {% set _ = genres.update({issue.book.genre: 1}) %}
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+            {% if genres %}
+                {% set favorite_genre = genres.items()|sort(attribute='1', reverse=true)|first %}
+                <p style="font-size: 1.5rem; font-weight: bold; color: #2a5298;">{{ favorite_genre[0] }}</p>
+                <small>{{ favorite_genre[1] }} книг</small>
+            {% else %}
+                <p>Нет данных</p>
+            {% endif %}
+        </div>
+        
+        <div>
+            <h4>Самая читаемая книга</h4>
+            {% set books_count = {} %}
+            {% for issue in history %}
+                {% if issue.book.title in books_count %}
+                    {% set _ = books_count.update({issue.book.title: books_count[issue.book.title] + 1}) %}
+                {% else %}
+                    {% set _ = books_count.update({issue.book.title: 1}) %}
+                {% endif %}
+            {% endfor %}
+            {% if books_count %}
+                {% set favorite_book = books_count.items()|sort(attribute='1', reverse=true)|first %}
+                <p style="font-size: 1.2rem; font-weight: bold; color: #2a5298;">{{ favorite_book[0] }}</p>
+                <small>{{ favorite_book[1] }} раз(а)</small>
+            {% else %}
+                <p>Нет данных</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Главная - Библиотека колледжа{% endblock %}
+
+{% block content %}
+<div class="welcome-section">
+    <h2>Добро пожаловать в электронную библиотеку!</h2>
+    <p class="date-info">Сегодня: {{ now.strftime('%d %B %Y') }}</p>
+</div>
+
+<div class="dashboard-cards">
+    <div class="card">
+        <div class="card-icon">📖</div>
+        <h3>Книжный фонд</h3>
+        <p>Всего книг: {{ books_count }}<br>Доступно: {{ books_count - issues_count }}</p>
+        <a href="{{ url_for('books') }}" class="card-btn">Управление фондом</a>
+    </div>
+    
+    <div class="card">
+        <div class="card-icon">👥</div>
+        <h3>Читатели</h3>
+        <p>Зарегистрировано: {{ readers_count }}<br>Активных: {{ readers_count }}</p>
+        <a href="{{ url_for('readers') }}" class="card-btn">Список читателей</a>
+    </div>
+    
+    <div class="card">
+        <div class="card-icon">🔄</div>
+        <h3>Книговыдача</h3>
+        <p>Выдано сейчас: {{ issues_count }}</p>
+        <a href="{{ url_for('issue_book') }}" class="card-btn">Оформить выдачу</a>
+    </div>
+</div>
+
+<div class="table-container">
+    <h3>📋 Недавно добавленные книги</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Название</th>
+                <th>Автор</th>
+                <th>Год</th>
+                <th>Жанр</th>
+                <th>Статус</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for book in recent_books %}
+            <tr>
+                <td>{{ book.title }}</td>
+                <td>{{ book.author }}</td>
+                <td>{{ book.publication_year }}</td>
+                <td>{{ book.genre }}</td>
+                <td>
+                    <span class="status-badge status-{{ book.status }}">
+                        {{ book.status_text }}
+                    </span>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Выданные книги - Библиотека колледжа{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <h2>📋 Журнал выдачи книг</h2>
+    <a href="{{ url_for('issue_book') }}" class="btn">➕ Новая выдача</a>
+</div>
+
+<!-- Фильтры -->
+<div style="display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;">
+    <a href="{{ url_for('issues') }}" class="btn {% if not filter_by %}btn-secondary{% endif %}" style="text-decoration: none;">Все</a>
+    <a href="{{ url_for('issues', filter='active') }}" class="btn {% if filter_by == 'active' %}btn-secondary{% endif %}" style="text-decoration: none;">Активные</a>
+    <a href="{{ url_for('issues', filter='returned') }}" class="btn {% if filter_by == 'returned' %}btn-secondary{% endif %}" style="text-decoration: none;">Возвращенные</a>
+    <a href="{{ url_for('issues', filter='overdue') }}" class="btn {% if filter_by == 'overdue' %}btn-secondary{% endif %}" style="text-decoration: none;">Просроченные</a>
+</div>
+
+<!-- Статистика -->
+<div class="dashboard-cards" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 2rem;">
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">📊 Всего выдач</div>
+        <div style="font-size: 2rem; color: #2a5298;">{{ total_issues }}</div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">📖 Активных</div>
+        <div style="font-size: 2rem; color: #28a745;">{{ active_issues }}</div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">✅ Возвращено</div>
+        <div style="font-size: 2rem; color: #17a2b8;">{{ returned_issues }}</div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+        <div style="font-size: 1.2rem; font-weight: bold;">⚠️ Просрочено</div>
+        <div style="font-size: 2rem; color: #dc3545;">{{ overdue_issues }}</div>
+    </div>
+</div>
+
+<!-- Список выдач -->
+<div class="table-container">
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Книга</th>
+                <th>Читатель</th>
+                <th>Группа</th>
+                <th>Дата выдачи</th>
+                <th>Срок возврата</th>
+                <th>Дата возврата</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for issue in issues %}
+            <tr>
+                <td>#{{ issue.id }}</td>
+                <td>
+                    <strong>{{ issue.book.title }}</strong><br>
+                    <small>{{ issue.book.author }}</small>
+                </td>
+                <td>
+                    <strong>{{ issue.reader.full_name }}</strong><br>
+                    <small>{{ issue.reader.library_card }}</small>
+                </td>
+                <td>{{ issue.reader.group_name }}</td>
+                <td>{{ issue.issue_date.strftime('%d.%m.%Y') }}</td>
+                <td>
+                    {{ issue.due_date.strftime('%d.%m.%Y') }}
+                    {% if issue.status == 'issued' and issue.due_date < now %}
+                        <br><small style="color: #dc3545;">⚠️ Просрочена</small>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if issue.return_date %}
+                        {{ issue.return_date.strftime('%d.%m.%Y') }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+                <td>
+                    {% if issue.status == 'issued' %}
+                        {% if issue.due_date < now %}
+                            <span class="status-badge" style="background-color: #dc3545; color: white;">Просрочена</span>
+                        {% else %}
+                            <span class="status-badge status-issued">Выдана</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="status-badge status-available">Возвращена</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if issue.status == 'issued' %}
+                        <a href="{{ url_for('return_book', issue_id=issue.id) }}" 
+                           class="card-btn" 
+                           style="padding: 0.3rem 1rem; font-size: 0.85rem; background-color: #28a745;"
+                           onclick="return confirm('Принять книгу обратно?')">↩️ Вернуть</a>
+                    {% else %}
+                        <span style="color: #999;">Возвращена</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Выдачи по читателям -->
+<div style="margin-top: 3rem;">
+    <h3>👥 Книги на руках у читателей</h3>
+    
+    {% set readers_with_books = {} %}
+    {% for issue in issues if issue.status == 'issued' %}
+        {% if issue.reader.id not in readers_with_books %}
+            {% set _ = readers_with_books.update({issue.reader.id: {'reader': issue.reader, 'books': []}}) %}
+        {% endif %}
+        {% set _ = readers_with_books[issue.reader.id]['books'].append(issue) %}
+    {% endfor %}
+    
+    {% if readers_with_books %}
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; margin-top: 1.5rem;">
+            {% for reader_id, data in readers_with_books.items() %}
+            <div class="card" style="padding: 1.5rem;">
+                <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                    <div style="font-size: 2rem;">👤</div>
+                    <div>
+                        <h4 style="margin: 0;">{{ data.reader.full_name }}</h4>
+                        <small>{{ data.reader.group_name }} | {{ data.reader.library_card }}</small>
+                    </div>
+                </div>
+                
+                <div style="background-color: #f8f9fa; padding: 1rem; border-radius: 8px;">
+                    <strong>Книги на руках ({{ data.books|length }}):</strong>
+                    <ul style="margin-top: 0.5rem; list-style: none;">
+                        {% for issue in data.books %}
+                        <li style="padding: 0.5rem 0; border-bottom: 1px solid #dee2e6;">
+                            <div>📖 <strong>{{ issue.book.title }}</strong></div>
+                            <div style="display: flex; justify-content: space-between; font-size: 0.9rem; color: #666;">
+                                <span>До: {{ issue.due_date.strftime('%d.%m.%Y') }}</span>
+                                {% if issue.due_date < now %}
+                                    <span style="color: #dc3545;">⚠️ Просрочена</span>
+                                {% endif %}
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                
+                <a href="#" class="card-btn" style="margin-top: 1rem; width: 100%; text-align: center; padding: 0.5rem;">📋 История читателя</a>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info" style="margin-top: 1rem;">
+            Нет активных выдач. Все книги в библиотеке.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

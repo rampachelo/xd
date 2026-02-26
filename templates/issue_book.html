@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Выдача книги{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h2 style="margin-bottom: 2rem;">📤 Выдача книги читателю</h2>
+    
+    <form method="POST">
+        <div class="form-group">
+            <label for="book_id">Выберите книгу *</label>
+            <select id="book_id" name="book_id" class="form-control" required>
+                <option value="">-- Выберите книгу --</option>
+                {% for book in books %}
+                <option value="{{ book.id }}">{{ book.title }} - {{ book.author }} (доступно: {{ book.available }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label for="reader_id">Выберите читателя *</label>
+            <select id="reader_id" name="reader_id" class="form-control" required>
+                <option value="">-- Выберите читателя --</option>
+                {% for reader in readers %}
+                <option value="{{ reader.id }}">{{ reader.full_name }} ({{ reader.library_card }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 1rem;">
+            <button type="submit" class="btn">Выдать книгу</button>
+            <a href="{{ url_for('books') }}" class="btn btn-secondary">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
